@@ -1,0 +1,80 @@
+package io.github.George_Al3xander.account;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class BankAccountTest {
+    private BankAccount account;
+
+    private static final int ACCOUNT_ID = 12;
+
+    @BeforeEach
+    public void setup() {
+        account = new BankAccount(ACCOUNT_ID);
+    }
+
+    @AfterEach
+    public void teardown() {
+        account = null;
+    }
+
+    @Test
+    void shouldAssignCorrectId() {
+        BankAccount newBankAccount = new BankAccount(ACCOUNT_ID);
+        assertEquals(ACCOUNT_ID, newBankAccount.getAccountId());
+    }
+
+    @Nested
+    class Deposit {
+        @ParameterizedTest
+        @CsvSource({
+                "65.6, 14.4, 80.0, true",
+                "45, 0, 45, false",
+                "10, 15, 25, true",
+                "0, 20, 20, true",
+                "20, 0, 20, false",
+                "50, -10, 50, false",
+                "0, -5, 0, false",
+                "10.25, 0.75, 11.00, true",
+                "1000000, 250000, 1250000, true",
+                "0, 0, 0, false",
+                "0.01, 0.01, 0.02, true"
+        })
+        void shouldDepositCorrectlyWithBigDecimalArguments(String a, String b, String expected, boolean expectedStatus) {
+            account.deposit(new BigDecimal(a));
+            boolean finalOperationStatus = account.deposit(new BigDecimal(b));
+            assertEquals(expectedStatus, finalOperationStatus);
+            assertEquals(0, new BigDecimal(expected).compareTo(account.getBalance()));
+        }
+    }
+
+    @Nested
+    class Withdraw {
+        @ParameterizedTest
+        @CsvSource({
+                "100, 30, 70, true",
+                "100, 100, 0, true",
+                "100, 0, 100, true",
+                "100, 150, 100, false",
+                "0, 10, 0, false",
+                "50.5, 20.5, 30.0, true",
+                "0, 0, 0, true",
+                "10, -5, 15, true",
+                "1000000, 1, 999999, true"
+        })
+        void shouldWithdrawCorrectly(String a, String b, String expected, boolean expectedStatus) {
+            account.deposit(new BigDecimal(a));
+            boolean finalOperationStatus = account.withdraw(new BigDecimal(b));
+            assertEquals(expectedStatus, finalOperationStatus);
+            assertEquals(0, new BigDecimal(expected).compareTo(account.getBalance()));
+        }
+    }
+}
