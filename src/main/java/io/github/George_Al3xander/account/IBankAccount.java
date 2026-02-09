@@ -3,9 +3,9 @@ package io.github.George_Al3xander.account;
 import java.math.BigDecimal;
 
 public interface IBankAccount {
-    BigDecimal getBalance();
+    long getId();
 
-    long getAccountId();
+    BigDecimal getBalance();
 
     boolean deposit(BigDecimal amount);
 

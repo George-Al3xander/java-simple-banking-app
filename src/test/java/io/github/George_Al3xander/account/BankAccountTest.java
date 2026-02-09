@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 public class BankAccountTest {
     private BankAccount account;
@@ -29,7 +30,40 @@ public class BankAccountTest {
     @Test
     void shouldAssignCorrectId() {
         BankAccount newBankAccount = new BankAccount(ACCOUNT_ID);
-        assertEquals(ACCOUNT_ID, newBankAccount.getAccountId());
+        assertEquals(ACCOUNT_ID, newBankAccount.getId());
+    }
+
+    @Nested
+    class Constructor {
+        @Test
+        void shouldAssignCorrectId() {
+            BankAccount newBankAccount = new BankAccount(ACCOUNT_ID);
+            assertEquals(ACCOUNT_ID, newBankAccount.getId());
+            assertEquals(BigDecimal.ZERO, newBankAccount.getBalance());
+        }
+
+        @Test
+        void shouldAssignCorrectIdAndBalance() {
+            long ID = 123;
+            BigDecimal balance = new BigDecimal("125");
+            BankAccount newBankAccount = new BankAccount(ID, balance);
+
+            assertEquals(ID, newBankAccount.getId());
+            assertEquals(balance, newBankAccount.getBalance());
+        }
+
+        @Test
+        void shouldCloneCorrectly() {
+            long ID = 100;
+            BigDecimal balance = new BigDecimal("356.6");
+            BankAccount original = new BankAccount(ID, balance);
+            BankAccount clone = new BankAccount(original);
+
+            assertNotSame(original, clone);
+
+            assertEquals(original.getId(), clone.getId());
+            assertEquals(original.getBalance(), clone.getBalance());
+        }
     }
 
     @Nested

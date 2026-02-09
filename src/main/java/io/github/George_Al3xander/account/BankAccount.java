@@ -3,11 +3,20 @@ package io.github.George_Al3xander.account;
 import java.math.BigDecimal;
 
 public class BankAccount implements IBankAccount {
-    private BigDecimal balance = BigDecimal.ZERO;
-    private final long accountId;
+    private BigDecimal balance;
+    private final long id;
+
+    public BankAccount(long id, BigDecimal balance) {
+        this.id = id;
+        this.balance = balance;
+    }
 
     public BankAccount(long id) {
-        accountId = id;
+        this(id, BigDecimal.ZERO);
+    }
+
+    public BankAccount(BankAccount old) {
+        this(old.id, old.balance);
     }
 
     public boolean deposit(BigDecimal amount) {
@@ -32,7 +41,7 @@ public class BankAccount implements IBankAccount {
         return balance;
     }
 
-    public long getAccountId() {
-        return accountId;
+    public long getId() {
+        return id;
     }
 }
