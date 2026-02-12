@@ -18,7 +18,6 @@ import java.nio.file.StandardOpenOption;
 import java.util.*;
 
 public class CSVBankAccountRepository implements IBankAccountRepository {
-    private static final CSVFormat.Builder CSV_FORMAT_BUILDER;
     public static final CSVFormat CSV_READ_FORMAT;
     public static final CSVFormat CSV_WRITE_FORMAT;
     public static final String CSV_DELIMITER;
@@ -31,12 +30,18 @@ public class CSVBankAccountRepository implements IBankAccountRepository {
     }
 
     static {
-        CSV_FORMAT_BUILDER = CSVFormat.DEFAULT.builder().setHeader(CSV_HEADER.class);
-        CSV_READ_FORMAT = CSV_FORMAT_BUILDER.setSkipHeaderRecord(true).get();
-        CSV_WRITE_FORMAT = CSV_FORMAT_BUILDER.get();
-        CSV_DELIMITER = CSV_READ_FORMAT.getDelimiterString();
-
         FILE_CHARSET = StandardCharsets.UTF_8;
+
+        CSV_READ_FORMAT = CSVFormat.DEFAULT.builder()
+                .setHeader(CSV_HEADER.class)
+                .setSkipHeaderRecord(true)
+                .get();
+
+        CSV_WRITE_FORMAT = CSVFormat.DEFAULT.builder()
+                .setHeader(CSV_HEADER.class)
+                .get();
+
+        CSV_DELIMITER = CSV_READ_FORMAT.getDelimiterString();
     }
 
     private final String path;
@@ -141,7 +146,7 @@ public class CSVBankAccountRepository implements IBankAccountRepository {
             for (BankAccount account : bankAccountsMap.values()) {
                 printer.printRecord(
                         account.getId(),
-                        account.getBalance()
+                        account.getBalance().toPlainString()
                 );
             }
 
