@@ -9,8 +9,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class BankAccountTest {
     private BankAccount account;
@@ -111,4 +110,34 @@ public class BankAccountTest {
             assertEquals(0, new BigDecimal(expected).compareTo(account.getBalance()));
         }
     }
+
+    @Nested
+    class Comparison {
+        @Test
+        void shouldCompareCorrectly() {
+            long ID = 1;
+
+            BankAccount account1 = new BankAccount(ID);
+            BankAccount account2 = new BankAccount(ID);
+
+            assertEquals(account1, account2);
+
+            account1.deposit(BigDecimal.ONE);
+            account2.deposit(BigDecimal.TEN);
+
+            assertEquals(account1, account2);
+        }
+
+        @Test
+        void shouldGenerateCorrectHashCodes() {
+            long ID = 1;
+
+            BankAccount account1 = new BankAccount(ID);
+            BankAccount account2 = new BankAccount(ID);
+            assertTrue(account1.equals(account2) && account2.equals(account1));
+            assertEquals(account1.hashCode(), account2.hashCode());
+        }
+    }
+
+
 }

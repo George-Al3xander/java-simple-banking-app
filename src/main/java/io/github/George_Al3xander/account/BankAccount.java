@@ -44,4 +44,17 @@ public class BankAccount implements IBankAccount {
     public long getId() {
         return id;
     }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof BankAccount)) return false;
+
+        return id == ((BankAccount) obj).id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Long.hashCode(id);
+    }
 }
