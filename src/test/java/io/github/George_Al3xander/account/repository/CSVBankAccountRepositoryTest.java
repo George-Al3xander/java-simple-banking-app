@@ -139,7 +139,7 @@ class CSVBankAccountRepositoryTest {
                 account.withdraw(amount);
             }
 
-            boolean updateStatus = repo.update(account);
+            boolean updateStatus = repo.updateBankAccount(account);
             BankAccount updatedAccount = repo.findBankAccountById(ID).get();
 
             assertTrue(updateStatus);
@@ -152,7 +152,7 @@ class CSVBankAccountRepositoryTest {
             long ID = 156;
             BankAccount[] data = {new BankAccount(ID, new BigDecimal("177"))};
             writeCsvData(data);
-            assertThrows(IllegalArgumentException.class, () -> repo.update(new BankAccount(ID + 1)));
+            assertThrows(IllegalArgumentException.class, () -> repo.updateBankAccount(new BankAccount(ID + 1)));
         }
     }
 
@@ -195,7 +195,7 @@ class CSVBankAccountRepositoryTest {
 
 
             retrievedAccount.deposit(depositAmount);
-            repo.update(retrievedAccount);
+            repo.updateBankAccount(retrievedAccount);
 
             repo = new CSVBankAccountRepository(csvFile.getAbsolutePath());
 
@@ -205,7 +205,6 @@ class CSVBankAccountRepositoryTest {
                 assertEquals(DEFAULT_DATA.length, list.size());
 
                 for (CSVRecord rec : list) {
-                    System.out.println(rec);
                     long recId = Long.parseLong(rec.get(CSVBankAccountRepository.CSV_HEADER.ID));
                     BigDecimal recBalance = new BigDecimal(rec.get(CSVBankAccountRepository.CSV_HEADER.BALANCE));
 

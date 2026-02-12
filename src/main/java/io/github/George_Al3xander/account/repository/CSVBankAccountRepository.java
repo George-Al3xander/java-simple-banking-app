@@ -122,7 +122,7 @@ public class CSVBankAccountRepository implements IBankAccountRepository {
     }
 
     @Override
-    public boolean update(BankAccount newAccount) {
+    public boolean updateBankAccount(BankAccount newAccount) {
         if (!bankAccountsMap.containsKey(newAccount.getId())) {
             throw new IllegalArgumentException("Couldn't find account: " + newAccount.getId());
         }

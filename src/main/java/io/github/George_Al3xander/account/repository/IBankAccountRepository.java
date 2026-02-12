@@ -9,5 +9,5 @@ public interface IBankAccountRepository {
 
     Optional<BankAccount> findBankAccountById(long id);
 
-    boolean update(BankAccount newAccount);
+    boolean updateBankAccount(BankAccount newAccount);
 }
