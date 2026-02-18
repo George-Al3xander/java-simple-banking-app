@@ -1,56 +1,53 @@
 package io.github.George_Al3xander.account.repository;
 
 import io.github.George_Al3xander.account.BankAccount;
-import org.apache.commons.csv.CSVParser;
-import org.apache.commons.csv.CSVPrinter;
-import org.apache.commons.csv.CSVRecord;
+import io.github.George_Al3xander.account.csv.CSVStorage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.MockedStatic;
 
-import java.io.BufferedWriter;
-import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.charset.Charset;
-import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
 
-class CSVBankAccountRepositoryTest {
-    private static final Charset FILE_CHARSET = CSVBankAccountRepository.FILE_CHARSET;
-
-    private static final BankAccount[] DEFAULT_DATA = {
+class BankAccountRepositoryTest {
+    private final static String FILE_PATH = "test.csv";
+    private static final List<BankAccount> DEFAULT_DATA = List.of(
             new BankAccount(1, new BigDecimal("545")),
             new BankAccount(2, new BigDecimal("123.6")),
             new BankAccount(3, new BigDecimal("896.345")),
             new BankAccount(4, new BigDecimal("534.734"))
-    };
+    );
 
-    @TempDir
-    File tempDir;
-
-    private File csvFile;
     private IBankAccountRepository repo;
+    private MockedStatic<CSVStorage> storageMockStatic;
+
 
     @BeforeEach
     void setup() {
+        storageMockStatic = mockStatic(CSVStorage.class);
         writeCsvData(DEFAULT_DATA);
+
     }
 
     @AfterEach
     void tearDown() {
         repo = null;
+        storageMockStatic.close();
     }
 
     @Nested
@@ -66,6 +63,12 @@ class CSVBankAccountRepositoryTest {
             BankAccount a2 = repo.createBankAccount();
             assertNotEquals(a1.getId(), a2.getId());
         }
+
+        @Test
+        void shouldNotCreateAccountIfRemoteSaveFails() {
+            storageMockStatic.when(() -> CSVStorage.save(eq(FILE_PATH), any(List.class))).thenThrow(IOException.class);
+            assertThrows(IllegalStateException.class, () -> repo.createBankAccount());
+        }
     }
 
     @Nested
@@ -74,9 +77,8 @@ class CSVBankAccountRepositoryTest {
         void shouldFindExistingBankAccount() {
             long ID = 65;
             BigDecimal balance = new BigDecimal("1265.55");
-            BankAccount[] data = {new BankAccount(ID, balance)};
 
-            writeCsvData(data);
+            writeCsvData(List.of(new BankAccount(ID, balance)));
             Optional<BankAccount> result = repo.findBankAccountById(ID);
 
             assertTrue(result.isPresent());
@@ -87,8 +89,8 @@ class CSVBankAccountRepositoryTest {
         @Test
         void shouldNotFindNonExistingBankAccount() {
             long ID = 100;
-            BankAccount[] data = {new BankAccount(ID)};
-            writeCsvData(data);
+            BankAccount[] data = {};
+            writeCsvData(List.of(new BankAccount(ID)));
 
             Optional<BankAccount> result = repo.findBankAccountById(ID + 10);
 
@@ -126,8 +128,7 @@ class CSVBankAccountRepositoryTest {
         @ParameterizedTest
         @MethodSource("provideOperationData")
         void shouldUpdateCorrectly(long ID, String balanceString, String accumulatorString, boolean isDeposit, String balanceAfterOperationString) {
-            BankAccount[] data = {new BankAccount(ID, new BigDecimal(balanceString))};
-            writeCsvData(data);
+            writeCsvData(List.of(new BankAccount(ID, new BigDecimal(balanceString))));
 
             BankAccount account = repo.findBankAccountById(ID).get();
             BigDecimal amount = new BigDecimal(accumulatorString);
@@ -150,9 +151,28 @@ class CSVBankAccountRepositoryTest {
         @Test
         void shouldThrowErrorOnNonExistingAccount() {
             long ID = 156;
-            BankAccount[] data = {new BankAccount(ID, new BigDecimal("177"))};
-            writeCsvData(data);
+            writeCsvData(
+                    List.of(new BankAccount(ID, new BigDecimal("177")))
+            );
             assertThrows(IllegalArgumentException.class, () -> repo.updateBankAccount(new BankAccount(ID + 1)));
+        }
+
+        @Test
+        void shouldNotModifyLocalDataIfRemoteSaveFails() {
+            storageMockStatic.when(() -> CSVStorage.save(eq(FILE_PATH), any(List.class))).thenThrow(IOException.class);
+
+            long TARGET_ID = DEFAULT_DATA.get(0).getId();
+            BankAccount targetBankAccount = repo.findBankAccountById(TARGET_ID).get();
+
+            BigDecimal depositAmount = BigDecimal.TEN;
+            targetBankAccount.deposit(depositAmount);
+
+            boolean updateStatus = repo.updateBankAccount(targetBankAccount);
+
+            assertFalse(updateStatus);
+
+            BankAccount targetBankAccountAfterUpdate = repo.findBankAccountById(TARGET_ID).get();
+            assertNotEquals(0, targetBankAccount.getBalance().compareTo(targetBankAccountAfterUpdate.getBalance()));
         }
     }
 
@@ -160,30 +180,24 @@ class CSVBankAccountRepositoryTest {
     class DataPersistence {
         @Test
         void shouldWriteCreatedAccountToFile() {
-            int prevSize = DEFAULT_DATA.length;
             int noOfAccountsToCreate = 2;
+            List<BankAccount> expectedList = new ArrayList<>(List.copyOf(DEFAULT_DATA));
 
             for (int i = 0; i < noOfAccountsToCreate; i++) {
-                repo.createBankAccount();
+                expectedList.add(repo.createBankAccount());
             }
 
-            repo = new CSVBankAccountRepository(csvFile.getAbsolutePath());
-
-            try (CSVParser parser = CSVParser.parse(csvFile, FILE_CHARSET, CSVBankAccountRepository.CSV_READ_FORMAT)) {
-                List<CSVRecord> list = parser.getRecords();
-                assertEquals(prevSize + noOfAccountsToCreate, list.size());
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            storageMockStatic.verify(() -> CSVStorage.save(FILE_PATH, expectedList));
         }
 
         @Test
         void shouldWriteUpdatedAccountToFile() {
+            List<BankAccount> expectedList = new ArrayList<>(List.copyOf(DEFAULT_DATA));
             Random random = new Random();
             int min = 0;
-            int max = DEFAULT_DATA.length - 1;
-            int randomDefaultItemNumber = random.nextInt(max - min + 1) + min;
-            long randomId = DEFAULT_DATA[randomDefaultItemNumber].getId();
+            int max = DEFAULT_DATA.size() - 1;
+            int randomIndex = random.nextInt(max - min + 1) + min;
+            long randomId = DEFAULT_DATA.get(randomIndex).getId();
 
             BankAccount retrievedAccount = repo.findBankAccountById(randomId).get();
             BigDecimal prevBalance = retrievedAccount.getBalance();
@@ -191,56 +205,18 @@ class CSVBankAccountRepositoryTest {
             min = 50;
             max = 150;
             BigDecimal depositAmount = new BigDecimal(random.nextInt(max - min + 1) + min);
-            BigDecimal expectedBalance = prevBalance.add(depositAmount);
-
 
             retrievedAccount.deposit(depositAmount);
             repo.updateBankAccount(retrievedAccount);
+            expectedList.set(randomIndex, retrievedAccount);
 
-            repo = new CSVBankAccountRepository(csvFile.getAbsolutePath());
-
-            boolean match = false;
-            try (CSVParser parser = CSVParser.parse(csvFile, FILE_CHARSET, CSVBankAccountRepository.CSV_READ_FORMAT)) {
-                List<CSVRecord> list = parser.getRecords();
-                assertEquals(DEFAULT_DATA.length, list.size());
-
-                for (CSVRecord rec : list) {
-                    long recId = Long.parseLong(rec.get(CSVBankAccountRepository.CSV_HEADER.ID));
-                    BigDecimal recBalance = new BigDecimal(rec.get(CSVBankAccountRepository.CSV_HEADER.BALANCE));
-
-                    match = recId == randomId && recBalance.compareTo(expectedBalance) == 0;
-                    if (match) break;
-                }
-
-                assertTrue(match);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            storageMockStatic.verify(() -> CSVStorage.save(FILE_PATH, expectedList));
         }
     }
 
-    private void writeCsvData(BankAccount[] data) {
-        csvFile = new File(tempDir, "test.csv");
-        writeCsvData(csvFile, data);
-        repo = new CSVBankAccountRepository(csvFile.getAbsolutePath());
-    }
+    private void writeCsvData(List<BankAccount> data) {
+        storageMockStatic.when(() -> CSVStorage.load(FILE_PATH)).thenReturn(data);
+        repo = new BankAccountRepository(FILE_PATH);
 
-    private void writeCsvData(File file, BankAccount[] data) {
-        try (
-                BufferedWriter writer = Files.newBufferedWriter(
-                        file.toPath(),
-                        CSVBankAccountRepository.FILE_CHARSET,
-                        StandardOpenOption.CREATE,
-                        StandardOpenOption.TRUNCATE_EXISTING
-                );
-                CSVPrinter printer = new CSVPrinter(writer, CSVBankAccountRepository.CSV_WRITE_FORMAT)
-        ) {
-            for (BankAccount account : data) {
-                printer.printRecord(account.getId(), account.getBalance().toPlainString());
-            }
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
     }
-
 }
